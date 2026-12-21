@@ -1,0 +1,19 @@
+# Render Blueprint. A persistent disk is required: it holds the encrypted token store, and
+# without it every redeploy signs all users out. Disks need a paid instance type.
+services:
+  - type: web
+    name: wms-mcpserver
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: mcp-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: BACKEND_BASE_URL
+        sync: false          # e.g. https://your-backend.example.com (no trailing slash)
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false          # Fernet key, see README
+      - key: DB_PATH
+        value: /data/mcp.db
