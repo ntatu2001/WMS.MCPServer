@@ -1,0 +1,52 @@
+name: Release
+# Every PR merged into main is a release: v1.1.<PR number>.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          TAG="v1.1.${PR_NUMBER}"
+
+          # Idempotent: a re-run must not fail or duplicate.
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping."
+            exit 0
+          fi
+
+          {
+            echo "Merged from [#${PR_NUMBER}](https://github.com/${REPO}/pull/${PR_NUMBER}): ${PR_TITLE}"
+            echo
+            printf '%s\n' "${PR_BODY:-}"
+          } > notes.md
+
+          # --target creates the tag on the merge commit; --generate-notes appends
+          # "What's changed" and the full changelog link.
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --target "$MERGE_SHA" \
+            --title "$TAG - ${PR_TITLE}" \
+            --notes-file notes.md \
+            --generate-notes \
+            --latest
